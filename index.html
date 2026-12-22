@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Калькулятор</title>
+<meta name="claude:search" content="Фиолетовый калькулятор с игрушечным бластером, который стреляет по нажатию, и мультяшной гранатой: сложение, вычитание, умножение, деление и проценты. Работает с кнопок и клавиатуры, поддерживает светлую и тёмную тему.">
+<style>
+:root{color-scheme:light;--bg:#e6dcf7;--body:#faf7ff;--key:#ede5fb;--ink:#24143f;--lcd:#d5c3f5;--op:#6b2fc9;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#140d22;--body:#21173a;--key:#33245a;--ink:#f0eaff;--lcd:#452f78;--op:#c3a2ff;--on:#1c0f36}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#140d22;--body:#21173a;--key:#33245a;--ink:#f0eaff;--lcd:#452f78;--op:#c3a2ff;--on:#1c0f36}
+html,body{height:100%}
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;padding:16px}
+main{width:100%;max-width:340px;background:var(--body);border-radius:24px;padding:16px}
+.screen{background:var(--lcd);border-radius:12px;padding:12px 16px;text-align:right;font-variant-numeric:tabular-nums;margin-bottom:14px}
+#expr{min-height:1.4em;opacity:.75;overflow-wrap:anywhere}
+#out{font-size:2.6rem;overflow-wrap:anywhere}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+button{font:inherit;font-size:1.4rem;height:60px;border:0;border-radius:12px;background:var(--key);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(.88)}
+button:focus-visible{outline:3px solid var(--op);outline-offset:2px}
+.op{color:var(--op);font-weight:600}
+.eq{background:var(--op);color:var(--on)}
+.zero{grid-column:span 2}
+#gun,#nade{margin-bottom:10px;width:100px;font-size:2.4rem}
+main{transition:filter .4s}
+#chaos{width:100%;margin-bottom:10px;position:relative;z-index:5}
+button{transition:translate .7s,rotate .7s}
+#spam{width:100%;margin-bottom:10px;background:var(--op);color:var(--on)}
+#spam:disabled{opacity:.5}
+.fx{position:fixed;pointer-events:none;font-size:3rem;line-height:1}
+.bullet{position:fixed;width:18px;height:8px;border-radius:2px 8px 8px 2px;background:var(--op);pointer-events:none}
+body{overflow:hidden}
+</style>
+</head>
+<body>
+<main>
+<h1 style="margin:0 0 10px;text-align:center;font-size:1.25rem;color:var(--op)">Восьмое чудо вайб-кодинга</h1>
+<div style="display:flex;justify-content:center;gap:10px"><button id="gun" aria-label="Выстрелить">🔫</button><button id="nade" aria-label="Бросить гранату">💣</button></div>
+<button id="dub" style="width:100%;margin-bottom:10px">Дабстеп 🎧</button>
+<button id="chaos">Режим хаоса 🌀</button>
+<button id="spam">Спам ×100 💣</button>
+<div class="screen" aria-live="polite"><div id="expr"></div><div id="out">0</div></div>
+<div class="keys" id="keys"></div>
+</main>
+<script>
+const out=document.getElementById('out'),expr=document.getElementById('expr'),keys=document.getElementById('keys');
+let cur='0',prev=null,op=null,fresh=false;
+const show=s=>s.replace('.',',').replace('-','−');
+const fmt=n=>Number.isFinite(n)?String(parseFloat(n.toPrecision(12))):'Ошибка';
+const calc=(a,b,o)=>o==='+'?a+b:o==='−'?a-b:o==='×'?a*b:b===0?NaN:a/b;
+function press(k){
+  if(cur==='Ошибка'&&k!=='C'){cur='0';prev=op=null;expr.textContent=''}
+  if(/^\d$/.test(k)){if(fresh||cur==='0')cur=k;else if(cur.length<15)cur+=k;if(!op)expr.textContent='';fresh=false}
+  else if(k===','){if(fresh){cur='0.';fresh=false}else if(!cur.includes('.'))cur+='.'}
+  else if(k==='C'){cur='0';prev=op=null;fresh=false;expr.textContent=''}
+  else if(k==='⌫'){if(!fresh){cur=cur.slice(0,-1);if(!cur||cur==='-')cur='0'}}
+  else if(k==='±'){cur=fmt(-Number(cur));fresh=false}
+  else if(k==='%'){const n=Number(cur);cur=fmt(op==='+'||op==='−'?prev*n/100:n/100);fresh=false}
+  else if(k==='='){if(op){const r=fmt(calc(prev,Number(cur),op));expr.textContent=`${show(String(prev))} ${op} ${show(cur)} =`;cur=r;prev=op=null;fresh=true}}
+  else{
+    if(op&&!fresh)cur=fmt(calc(prev,Number(cur),op));
+    if(cur!=='Ошибка'){prev=Number(cur);op=k;expr.textContent=`${show(cur)} ${k}`;fresh=true}
+  }
+  out.textContent=show(cur);
+}
+['C','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','=','0',',','+'].forEach(k=>{
+  const b=document.createElement('button');b.textContent=k;
+  if('÷×−+'.includes(k))b.className='op';
+  if(k==='=')b.className='eq';
+  if(k==='0')b.className='zero';
+  b.onclick=()=>{press(k);if(/\d/.test(k))pop(b)};keys.append(b);
+});
+const gun=document.getElementById('gun'),main=document.querySelector('main');
+gun.onclick=()=>{
+  try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch(e){}
+  main.animate([{transform:'translateX(0)'},{transform:'translateX(7px)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],200);
+  const r=gun.getBoundingClientRect();
+  [0,1,2].forEach(i=>{
+    const b=document.createElement('div');b.className='bullet';
+    b.style.left=r.left+10+'px';b.style.top=r.top+r.height/2-12+'px';
+    document.body.append(b);
+    const a=b.animate([{transform:'translateX(0)',opacity:1},{transform:`translate(${-innerWidth}px,${(i-1)*40}px)`,opacity:1}],{duration:500,delay:i*80,fill:'both'});
+    a.onfinish=()=>b.remove();
+  });
+};
+const nade=document.getElementById('nade');
+function throwNade(){
+  const m=main.getBoundingClientRect(),tx=m.left+Math.random()*m.width,ty=m.top+Math.random()*m.height;
+  const r=nade.getBoundingClientRect(),g=document.createElement('div');
+  g.className='fx';g.textContent='💣';g.style.left=r.left+25+'px';g.style.top=r.top+'px';
+  document.body.append(g);
+  const dx=tx-r.left-49,dy=ty-r.top-24;
+  g.animate([{transform:'none'},{transform:`translate(${dx/2}px,-70px) rotate(200deg)`},{transform:`translate(${dx}px,${dy}px) rotate(400deg)`}],{duration:700,fill:'forwards'}).onfinish=()=>{
+    g.textContent='💥';sound();g.style.left=tx-48+'px';g.style.top=ty-48+'px';g.style.fontSize='6rem';
+    g.getAnimations().forEach(a=>a.cancel());
+    try{navigator.vibrate&&navigator.vibrate(350)}catch(e){}
+    main.animate([0,-12,10,-8,6,0].map(x=>({transform:`translateX(${x}px)`})),400);
+    g.animate([{transform:'scale(.5)',opacity:1},{transform:'scale(1.5)',opacity:0}],{duration:500,fill:'forwards'}).onfinish=()=>g.remove();
+  };
+}
+nade.onclick=throwNade;
+const spam=document.getElementById('spam');
+spam.onclick=()=>{
+  spam.disabled=true;
+  for(let i=0;i<100;i++)setTimeout(throwNade,i*40);
+  setTimeout(()=>spam.disabled=false,4800);
+};
+function pop(b){
+  const r=b.getBoundingClientRect(),t=document.createElement('div');
+  t.className='fx';t.textContent='коч братан';
+  t.style.cssText=`left:${r.left+r.width/2}px;top:${r.top-10}px;font-size:1rem;font-weight:700;white-space:nowrap;background:var(--op);color:var(--on);padding:6px 10px;border-radius:10px`;
+  document.body.append(t);
+  t.animate([{transform:'translate(-50%,10px) scale(.5)',opacity:0},{transform:'translate(-50%,-12px) scale(1.1)',opacity:1,offset:.3},{transform:'translate(-50%,-40px)',opacity:0}],{duration:800,fill:'forwards'}).onfinish=()=>t.remove();
+}
+function sound(){
+  try{
+    if(speechSynthesis.speaking)return;
+    const u=new SpeechSynthesisUtterance('ыыы');
+    u.lang='ru-RU';u.pitch=1.4;u.rate=1.1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id!=='gun')try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}
+  sound();
+});
+let greeted=false;
+function hello(){
+  try{
+    const u=new SpeechSynthesisUtterance('ыыы');
+    u.lang='ru-RU';u.volume=1;u.pitch=1.8;
+    u.onstart=()=>greeted=true;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+hello();
+addEventListener('pointerdown',()=>{if(!greeted){greeted=true;hello()}},{once:true});
+const chaos=document.getElementById('chaos');
+let timer=null;
+chaos.onclick=()=>{
+  const bs=[...document.querySelectorAll('button')].filter(b=>b!==chaos);
+  if(timer){
+    clearInterval(timer);timer=null;
+    bs.forEach(b=>b.style.translate=b.style.rotate='');
+    chaos.textContent='Режим хаоса 🌀';return;
+  }
+  const home=bs.map(b=>b.getBoundingClientRect());
+  const fly=()=>bs.forEach((b,i)=>{
+    const r=home[i];
+    b.style.translate=`${Math.random()*(innerWidth-r.width)-r.left}px ${Math.random()*(innerHeight-r.height)-r.top}px`;
+    b.style.rotate=Math.random()*60-30+'deg';
+  });
+  fly();timer=setInterval(fly,800);
+  chaos.textContent='Остановить хаос';
+};
+const dub=document.getElementById('dub');
+let ac,beat=null,step=0;
+function tone(type,f,end,d,vol,wob){
+  const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),fl=ac.createBiquadFilter();
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d);
+  fl.type='lowpass';fl.frequency.value=wob?500:8000;fl.Q.value=wob?10:1;
+  if(wob){const l=ac.createOscillator(),a=ac.createGain();l.frequency.value=wob;a.gain.value=400;l.connect(a).connect(fl.frequency);l.start();l.stop(t+d)}
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(fl).connect(g).connect(ac.destination);o.start();o.stop(t+d);
+}
+function tick(){
+  if(step%4===0){tone('sine',150,40,.3,.5);main.style.filter=`hue-rotate(${step*20%360}deg)`;main.animate([{scale:1.03},{scale:1}],250)}
+  if(step%4===2)tone('square',220,90,.15,.15);
+  if(step%2===0)tone('sawtooth',55,[55,55,44,65][(step>>3)%4],.42,.2,[5,7,3.5,10][(step>>2)%4]);
+  step++;
+}
+dub.onclick=()=>{
+  if(beat){clearInterval(beat);beat=null;main.style.filter='';dub.textContent='Дабстеп 🎧';return}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){return}
+  step=0;beat=setInterval(tick,214);dub.textContent='Стоп дабстеп';
+};
+const map={'/':'÷','*':'×','-':'−','+':'+','.':',',',':',',Enter:'=','=':'=',Escape:'C',Backspace:'⌫','%':'%'};
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=/^\d$/.test(e.key)?e.key:map[e.key];
+  if(k){e.preventDefault();press(k)}
+});
+</script>
+</body>
+</html>
